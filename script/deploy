@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+
+// Upload each Tracery JSON file to its bot on Blue Bots, Done Quick (BBDQ).
+//
+// BBDQ has no public API! Check the source for reference
+// https://github.com/olafmoriarty/blue-bots-done-quick/blob/main/backend/edit.php
+
+const fs = require('node:fs')
+
+const BACKEND_URL = 'https://bluebotsdonequick.com/backend/'
+
+const bots = {
+  'fauxo_bell.json': {
+    handle: 'fauxo-bell.skalnik.com',
+    passwordEnv: 'FAUXO_BELL_PASSWORD',
+  },
+  'tonys_baloney.json': {
+    handle: 'tonys-baloney.bsky.social',
+    passwordEnv: 'TONYS_BALONEY_PASSWORD',
+  },
+}
+
+async function deploy(file, { handle, passwordEnv }) {
+  const password = process.env[passwordEnv]
+  if (!password) {
+    throw new Error(`The ${passwordEnv} environment variable is not set`)
+  }
+
+  const script = fs.readFileSync(file, 'utf8')
+
+  const res = await fetch(BACKEND_URL, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      mode: 'edit',
+      identifier: handle,
+      password,
+      script,
+    }),
+  })
+
+  let json
+  try {
+    json = await res.json()
+  } catch {
+    throw new Error(`BBDQ sent a response that is not JSON (HTTP ${res.status})`)
+  }
+
+  if (!res.ok || json.error) {
+    throw new Error(`BBDQ sent an error: ${json.error || 'UNKNOWN'} (HTTP ${res.status})`)
+  }
+}
+
+async function main() {
+  let failed = false
+
+  for (const [file, bot] of Object.entries(bots)) {
+    try {
+      await deploy(file, bot)
+      console.log(`✅ ${file} uploaded to @${bot.handle}`)
+    } catch (err) {
+      console.error(`❌ Couldn't upload ${file} to @${bot.handle}!`)
+      console.error(err.message)
+      failed = true
+    }
+  }
+
+  if (failed) {
+    process.exit(1)
+  }
+}
+
+main()

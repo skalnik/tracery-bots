@@ -1,0 +1,29 @@
+name: Deploy to Blue Bots, Done Quick
+on:
+  push:
+    branches: [main]
+    paths:
+      - '*.json'
+      - 'script/deploy'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+# Do not let two uploads run at the same time. The newest commit always wins.
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - run: script/ci
+      - run: script/deploy
+        env:
+          FAUXO_BELL_PASSWORD: ${{ secrets.FAUXO_BELL_PASSWORD }}
+          TONYS_BALONEY_PASSWORD: ${{ secrets.TONYS_BALONEY_PASSWORD }}
